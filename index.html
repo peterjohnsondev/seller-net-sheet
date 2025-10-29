@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Seller Net Sheet</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background: #f7f7f7;
+  }
+  h1 {
+    text-align: center;
+  }
+  .container {
+    max-width: 800px;
+    margin: auto;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+  label {
+    display: block;
+    margin-top: 10px;
+  }
+  input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+  }
+  button {
+    margin-top: 15px;
+    padding: 10px;
+    width: 100%;
+    cursor: pointer;
+    background: #0077cc;
+    color: white;
+    border: none;
+    border-radius: 5px;
+  }
+  table {
+    width: 100%;
+    margin-top: 20px;
+    border-collapse: collapse;
+  }
+  table, th, td {
+    border: 1px solid #ddd;
+  }
+  th, td {
+    padding: 8px;
+    text-align: right;
+  }
+  th {
+    background: #f0f0f0;
+  }
+  canvas {
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Seller Net Sheet</h1>
+
+  <label>Sale Price ($)</label>
+  <input type="number" id="salePrice" value="400000" />
+
+  <label>Commission (%)</label>
+  <input type="number" id="commissionRate" value="6" />
+
+  <label>Mortgage Payoff ($)</label>
+  <input type="number" id="payoff" value="250000" />
+
+  <label>HOA/Condo Fees ($)</label>
+  <input type="number" id="hoa" value="500" />
+
+  <label>Estoppel Fee ($)</label>
+  <input type="number" id="estoppel" value="250" />
+
+  <label>Other Costs ($)</label>
+  <input type="number" id="otherCosts" value="1500" />
+
+  <button onclick="generate()">Generate Net Sheet</button>
+  <button onclick="window.print()">Print</button>
+
+  <div id="results"></div>
+  <canvas id="chart"></canvas>
+</div>
+
+<script>
+let chartInstance = null;
+
+function formatMoney(num) {
+  return "$" + num.toLocaleString(undefined, { minimumFractionDigits: 2 });
+}
+
+function calculateTitlePremium(price) {
+  // Simplified Florida Owner’s Title Insurance Rates
+  if (price <= 100000) return price * 0.00575;
+  if (price <= 1000000) return (100000 * 0.00575) + ((price - 100000) * 0.005);
+  return (100000 * 0.00575) + (900000 * 0.005) + ((price - 1000000) * 0.0025);
+}
+
+function generate() {
+  const salePrice = parseFloat(document.getElementById("salePrice").value) || 0;
+  const commissionRate = parseFloat(document.getElementById("commissionRate").value) || 0;
+  const payoff = parseFloat(document.getElementById("payoff").value) || 0;
+  const hoa = parseFloat(document.getElementById("hoa").value) || 0;
+  const estoppel = parseFloat(document.getElementById("estoppel").value) || 0;
+  const otherCosts = parseFloat(document.getElementById("otherCosts").value) || 0;
+
+  if (salePrice <= 0) {
+    alert("Sale price must be greater than zero.");
+    return;
+  }
+
+  const commission = salePrice * (commissionRate / 100);
+  const docStamp = salePrice * 0.007; // Florida doc stamp 0.70%
+  const titlePremium = calculateTitlePremium(salePrice);
+
+  const totalCosts = commission + docStamp + titlePremium + payoff + hoa + estoppel + otherCosts;
+  const netProceeds = salePrice - totalCosts;
+
+  const resultsHTML = `
+    <table>
+      <tr><th>Description</th><th>Amount</th></tr>
+      <tr><td>Sale Price</td><td>${formatMoney(salePrice)}</td></tr>
+      <tr><td>Commission</td><td>${formatMoney(commission)}</td></tr>
+      <tr><td>Doc Stamps (0.70%)</td><td>${formatMoney(docStamp)}</td></tr>
+      <tr><td>Title Insurance</td><td>${formatMoney(titlePremium)}</td></tr>
+      <tr><td>Mortgage Payoff</td><td>${formatMoney(payoff)}</td></tr>
+      <tr><td>HOA/Condo</td><td>${formatMoney(hoa)}</td></tr>
+      <tr><td>Estoppel</td><td>${formatMoney(estoppel)}</td></tr>
+      <tr><td>Other Costs</td><td>${formatMoney(otherCosts)}</td></tr>
+      <tr><th>Total Costs</th><th>${formatMoney(totalCosts)}</th></tr>
+      <tr><th>Net Proceeds</th><th>${formatMoney(netProceeds)}</th></tr>
+    </table>
+  `;
+
+  document.getElementById("results").innerHTML = resultsHTML;
+
+  if (chartInstance) {
+    chartInstance.destroy();
+  }
+
+  const ctx = document.getElementById("chart").getContext("2d");
+  chartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: ["Sale Price", "Total Costs", "Net Proceeds"],
+      datasets: [{
+        label: "Amount ($)",
+        data: [salePrice, totalCosts, netProceeds]
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+</script>
+
+</body>
+</html>
