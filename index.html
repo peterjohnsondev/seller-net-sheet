@@ -7,40 +7,56 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
   body {
-    font-family: Arial, sans-serif;
+    text-align: center;
     margin: 20px;
     background: #f7f7f7;
   }
-  h1 {
+    max-width: 900px;
     text-align: center;
   }
   .container {
     max-width: 800px;
-    margin: auto;
+    box-shadow: 0 0 10px rgba(0,0,0,0.08);
     background: white;
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    align-items: start;
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
     padding: 20px;
     border-radius: 10px;
     box-shadow: 0 0 10px rgba(0,0,0,0.1);
   }
   label {
     display: block;
-    margin-top: 10px;
+    font-size: 0.9rem;
+    color: #333;
   }
   input {
     width: 100%;
-    padding: 8px;
-    margin-top: 5px;
-  }
-  button {
-    margin-top: 15px;
     padding: 10px;
-    width: 100%;
+    margin-top: 6px;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 1rem;
+  }
+  .actions { display:flex; gap:12px; margin-top:14px; }
+  button {
+    padding: 10px 14px;
     cursor: pointer;
-    background: #0077cc;
+    background: #0b79d0;
     color: white;
     border: none;
-    border-radius: 5px;
+    border-radius: 6px;
+    font-weight: 600;
+    flex: 1;
   }
+  button.secondary { background: #6c757d; }
   table {
     width: 100%;
     margin-top: 20px;
@@ -58,6 +74,13 @@
   }
   canvas {
     margin-top: 20px;
+    max-height: 360px;
+    width: 100% !important;
+  }
+
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr; }
+    .actions { flex-direction: column; }
   }
 </style>
 </head>
@@ -66,29 +89,47 @@
 <div class="container">
   <h1>Seller Net Sheet</h1>
 
-  <label>Sale Price ($)</label>
-  <input type="number" id="salePrice" value="400000" />
+  <div class="grid">
+    <div>
+      <label for="salePrice">Sale Price ($)</label>
+      <input type="number" id="salePrice" value="400000" min="0" step="100" />
+    </div>
 
-  <label>Commission (%)</label>
-  <input type="number" id="commissionRate" value="6" />
+    <div>
+      <label for="commissionRate">Commission (%)</label>
+      <input type="number" id="commissionRate" value="6" min="0" step="0.1" />
+    </div>
 
-  <label>Mortgage Payoff ($)</label>
-  <input type="number" id="payoff" value="250000" />
+    <div>
+      <label for="payoff">Mortgage Payoff ($)</label>
+      <input type="number" id="payoff" value="250000" min="0" step="100" />
+    </div>
 
-  <label>HOA/Condo Fees ($)</label>
-  <input type="number" id="hoa" value="500" />
+    <div>
+      <label for="hoa">HOA / Condo Fees ($)</label>
+      <input type="number" id="hoa" value="500" min="0" step="1" />
+    </div>
 
-  <label>Estoppel Fee ($)</label>
-  <input type="number" id="estoppel" value="250" />
+    <div>
+      <label for="estoppel">Estoppel Fee ($)</label>
+      <input type="number" id="estoppel" value="250" min="0" step="1" />
+    </div>
 
-  <label>Other Costs ($)</label>
-  <input type="number" id="otherCosts" value="1500" />
+    <div>
+      <label for="otherCosts">Other Costs ($)</label>
+      <input type="number" id="otherCosts" value="1500" min="0" step="1" />
+    </div>
 
-  <button onclick="generate()">Generate Net Sheet</button>
-  <button onclick="window.print()">Print</button>
+    <div class="full">
+      <div class="actions">
+        <button id="generate">Generate Net Sheet</button>
+        <button id="print" class="secondary">Print</button>
+      </div>
+    </div>
 
-  <div id="results"></div>
-  <canvas id="chart"></canvas>
+    <div id="results" class="full" aria-live="polite"></div>
+    <div class="full"><canvas id="chart"></canvas></div>
+  </div>
 </div>
 
 <script>
@@ -99,7 +140,7 @@ function formatMoney(num) {
 }
 
 function calculateTitlePremium(price) {
-  // Simplified Florida Owner’s Title Insurance Rates
+  // Simplified tiered title insurance rates (owner policy)
   if (price <= 100000) return price * 0.00575;
   if (price <= 1000000) return (100000 * 0.00575) + ((price - 100000) * 0.005);
   return (100000 * 0.00575) + (900000 * 0.005) + ((price - 1000000) * 0.0025);
@@ -114,57 +155,79 @@ function generate() {
   const otherCosts = parseFloat(document.getElementById("otherCosts").value) || 0;
 
   if (salePrice <= 0) {
-    alert("Sale price must be greater than zero.");
+    alert("Please enter a valid sale price greater than zero.");
     return;
   }
 
   const commission = salePrice * (commissionRate / 100);
-  const docStamp = salePrice * 0.007; // Florida doc stamp 0.70%
+  const docStamp = salePrice * 0.007; // documentary stamp tax (0.70%)
   const titlePremium = calculateTitlePremium(salePrice);
 
   const totalCosts = commission + docStamp + titlePremium + payoff + hoa + estoppel + otherCosts;
   const netProceeds = salePrice - totalCosts;
 
-  const resultsHTML = `
-    <table>
-      <tr><th>Description</th><th>Amount</th></tr>
-      <tr><td>Sale Price</td><td>${formatMoney(salePrice)}</td></tr>
-      <tr><td>Commission</td><td>${formatMoney(commission)}</td></tr>
-      <tr><td>Doc Stamps (0.70%)</td><td>${formatMoney(docStamp)}</td></tr>
-      <tr><td>Title Insurance</td><td>${formatMoney(titlePremium)}</td></tr>
-      <tr><td>Mortgage Payoff</td><td>${formatMoney(payoff)}</td></tr>
-      <tr><td>HOA/Condo</td><td>${formatMoney(hoa)}</td></tr>
-      <tr><td>Estoppel</td><td>${formatMoney(estoppel)}</td></tr>
-      <tr><td>Other Costs</td><td>${formatMoney(otherCosts)}</td></tr>
-      <tr><th>Total Costs</th><th>${formatMoney(totalCosts)}</th></tr>
-      <tr><th>Net Proceeds</th><th>${formatMoney(netProceeds)}</th></tr>
-    </table>
-  `;
+  const rows = [
+    ["Sale Price", salePrice],
+    ["Commission", commission],
+    ["Doc Stamps (0.70%)", docStamp],
+    ["Title Insurance", titlePremium],
+    ["Mortgage Payoff", payoff],
+    ["HOA / Condo", hoa],
+    ["Estoppel", estoppel],
+    ["Other Costs", otherCosts],
+    ["Total Costs", totalCosts],
+    ["Net Proceeds", netProceeds]
+  ];
+
+  let resultsHTML = `<table><tr><th style="text-align:left">Description</th><th>Amount</th></tr>`;
+  for (const r of rows) {
+    const isBold = r[0] === "Total Costs" || r[0] === "Net Proceeds";
+    resultsHTML += `<tr><td style="text-align:left">${r[0]}</td><td>${isBold ? '<strong>' + formatMoney(r[1]) + '</strong>' : formatMoney(r[1])}</td></tr>`;
+  }
+  resultsHTML += `</table>`;
 
   document.getElementById("results").innerHTML = resultsHTML;
 
-  if (chartInstance) {
-    chartInstance.destroy();
-  }
-
+  // Chart
+  if (chartInstance) chartInstance.destroy();
   const ctx = document.getElementById("chart").getContext("2d");
   chartInstance = new Chart(ctx, {
     type: "bar",
     data: {
       labels: ["Sale Price", "Total Costs", "Net Proceeds"],
       datasets: [{
-        label: "Amount ($)",
+        label: "Amount",
+        backgroundColor: ["#2b9cf3", "#f36b3c", "#3cc28a"],
         data: [salePrice, totalCosts, netProceeds]
       }]
     },
     options: {
       responsive: true,
+      scales: {
+        y: {
+          ticks: {
+            callback: function(value) { return '$' + Number(value).toLocaleString(); }
+          }
+        }
+      },
       plugins: {
-        legend: { display: false }
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              const v = context.parsed.y;
+              return context.label + ': ' + '$' + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2 });
+            }
+          }
+        }
       }
     }
   });
 }
+
+// Attach event listeners
+document.getElementById('generate').addEventListener('click', generate);
+document.getElementById('print').addEventListener('click', function(){ window.print(); });
 </script>
 
 </body>
